@@ -1,5 +1,7 @@
 __pycache__/
 models/
+temp/
 gradcam_video.mp4
 labeled_video.mp4
 test_videos/
+.DS_Store

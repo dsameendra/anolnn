@@ -76,7 +76,7 @@ def predict_anomalies(sequences, prediction_model):
     Predict anomaly probabilities for overlapping sequences by looping over each sequence.
     
     Args:
-        sequences (np.array): Array of overlapping feature sequences.
+        sequences (np.array or list): Array or list of overlapping feature sequences.
         prediction_model (tf.keras.Model): Model for anomaly prediction.
         
     Returns:
@@ -137,7 +137,9 @@ def process_video_with_gradcam(video_path, output_path, feature_extractor, predi
         sequences = generate_overlapping_sequences(features, window_size, stride=1)
         
         if len(sequences) > 0:
-            st.info(f"Overlapping sequences shape: {sequences.shape}")
+            # Convert to numpy array if it's a list
+            sequences_array = np.array(sequences)
+            st.info(f"Overlapping sequences shape: {sequences_array.shape}")
             # 4. Predict anomalies
             anomaly_scores = predict_anomalies(sequences, prediction_model)
             video_anomaly_score = np.mean(anomaly_scores)
