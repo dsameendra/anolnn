@@ -2,6 +2,7 @@ from feature_extractor import extract_features_from_video
 from overlapping_sequencing import generate_overlapping_sequences
 import streamlit as st
 import cv2
+import imageio
 import numpy as np
 import tempfile
 from tensorflow.keras.applications.resnet50 import ResNet50, preprocess_input
@@ -16,6 +17,7 @@ from ncps.keras import LTC
 from ncps.wirings import AutoNCP
 from tensorflow.keras import backend as K
 import json
+from gradcam import process_video_with_gradcam
 
 # Load model configurations
 with open("model_configs.json", "r") as f:
@@ -23,7 +25,6 @@ with open("model_configs.json", "r") as f:
 
 # Get model selection options
 model_names = list(model_configs.keys())
-
 
 st.title("AnoLNN")
 st.write("Generalisable and Explainable Video Anomaly Detection with Liquid Time-Constant Networks")
@@ -57,6 +58,53 @@ loss_fn = focal_loss_with_class_weight(class_weights, gamma=2.0)
 
 model = load_model(model_path, custom_objects={'loss': loss_fn})
 
+def annotate_video(input_path, output_path, predictions, threshold):
+    """
+    Annotate a video with anomaly detection results.
+    
+    Parameters:
+        input_path (str): Path to the input video.
+        output_path (str): Path to save the annotated video.
+        predictions (array): Array of anomaly scores for each sequence.
+        threshold (float): Threshold for anomaly detection.
+    """
+    cap = cv2.VideoCapture(input_path)
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = int(cap.get(cv2.CAP_PROP_FPS))
+
+    writer = imageio.get_writer(output_path, fps=fps, format='FFMPEG', codec='libx264')
+
+    frame_idx = 0
+    sequence_length = 10  # Matches the length used in feature extraction
+    overlap = 9  # Matches the overlap used in feature extraction
+    num_sequences = len(predictions)
+
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        # Ensure sequence index does not exceed available predictions
+        sequence_index = frame_idx // (sequence_length - overlap)
+        if sequence_index >= num_sequences:
+            sequence_index = num_sequences - 1  # Use last sequence if out of bounds
+
+        anomaly_score = predictions[sequence_index]
+
+        # Determine label
+        label = "Anomaly Detected" if anomaly_score > threshold else "Normal"
+        color = (0, 0, 255) if anomaly_score > threshold else (0, 255, 0)
+
+        # Add label overlay on the frame with smaller font size (0.7 instead of 1.0)
+        cv2.putText(frame, label, (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA)
+
+        writer.append_data(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        frame_idx += 1
+
+    cap.release()
+    writer.close()
+
 st.write("Upload a video file to process it and predict anomaly scores.")
 
 uploaded_file = st.file_uploader("Choose a video file", type=["mp4", "avi", "mov"])
@@ -71,34 +119,33 @@ if uploaded_file is not None:
     st.video(video_path)
 
     if st.button("Process Video"):
-        st.info("Extracting features at 1 fps from the video...")
-        features = extract_features_from_video(video_path)
+        st.info("Extracting features from the video...")
+        # Extract features with the same preprocessing as in training
+        features = extract_features_from_video(video_path, target_fps=1, apply_preprocessing=True)
         
         if len(features) < 10:
             st.error("Not enough frames were extracted to form a sequence. Please try a longer video.")
         else:
-            # Generate overlapping sequences (each sequence has 10 frames; here we use an overlap of 5)
-            sequences = generate_overlapping_sequences(features, sequence_length=10, overlap=5)
-            st.write(f"Generated {len(sequences)} sequences from the video.")
-            
-            # Convert the list of sequences into a numpy array of shape (num_sequences, 10, 2048)
+            # Create overlapping sequences with stride=1 (maximum overlap)
+            sequences = generate_overlapping_sequences(features, sequence_length=10, stride=1)
             sequences_array = np.array(sequences)
             st.info("Predicting anomaly scores for each sequence...")
-            predictions = model.predict(sequences_array)
-            predictions = predictions.flatten()  # Assuming the model outputs a single score per sequence
-            
-            # Aggregate the anomaly scores (e.g., using the mean)
+            predictions = model.predict(sequences_array).flatten()
+
             aggregated_score = np.mean(predictions)
             st.write(f"**Aggregated Anomaly Score:** {aggregated_score:.4f}")
-            
-            # Use a threshold to determine if an anomaly is detected
-            if aggregated_score > threshold:
-                result_label = "Anomaly Detected"
-            else:
-                result_label = "Normal"
+
+            result_label = "Anomaly" if aggregated_score > threshold else "Normal"
             st.write(f"**Prediction:** {result_label}")
-            
-            # Plot anomaly score for each sequence using Plotly with y-axis scale from 0 to 1
+
+            # Generate labeled video
+            labeled_video_path = "labeled_video.mp4"
+            annotate_video(video_path, labeled_video_path, predictions, threshold)
+
+            # Display the labeled video
+            st.video(labeled_video_path)
+
+            # Plot anomaly scores
             fig = px.line(
                 x=list(range(len(predictions))), 
                 y=predictions, 
@@ -106,9 +153,22 @@ if uploaded_file is not None:
                 labels={"x": "Sequence Index", "y": "Anomaly Score"},
                 title="Anomaly Scores per Sequence"
             )
-            fig.update_yaxes(range=[0, 1])  # Set y-axis scale from 0 to 1
-
-            # Add a dashed line for the threshold
+            fig.update_yaxes(range=[0, 1])
             fig.add_hline(y=threshold, line_dash="dash", line_color="red", annotation_text="Threshold", annotation_position="top right")
-
             st.plotly_chart(fig)
+
+            # GradCAM processing
+            gradcam_video_path = "gradcam_video.mp4"
+            st.info("Generating GradCAM explanation for the video...")
+            process_video_with_gradcam(
+                video_path, 
+                gradcam_video_path, 
+                feature_extractor, 
+                prediction_model=model,
+                window_size=10, 
+                target_fps=1
+            )
+
+            # Display the GradCAM-explained video
+            st.write("### GradCAM Visualization")
+            st.video(gradcam_video_path)
