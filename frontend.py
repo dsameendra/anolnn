@@ -67,6 +67,9 @@ if uploaded_file is not None:
     tfile.write(uploaded_file.read())
     video_path = tfile.name
 
+    # Display uploaded video
+    st.video(video_path)
+
     if st.button("Process Video"):
         st.info("Extracting features at 1 fps from the video...")
         features = extract_features_from_video(video_path)
