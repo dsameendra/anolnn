@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import tempfile
 from tensorflow.keras.applications.resnet50 import ResNet50, preprocess_input
-import matplotlib.pyplot as plt
+import plotly.express as px
 from tensorflow.keras.models import load_model
 import os
 from tensorflow.keras.models import Sequential
@@ -15,11 +15,25 @@ from tensorflow.keras.regularizers import l2
 from ncps.keras import LTC
 from ncps.wirings import AutoNCP
 from tensorflow.keras import backend as K
+import json
 
-# # @st.cache_resource
-# def load_anomaly_model(model_path, custom_objects=None):
-#     # Load the pre-saved anomaly detection model
-#     return load_model(model_path, custom_objects=custom_objects)
+# Load model configurations
+with open("model_configs.json", "r") as f:
+    model_configs = json.load(f)
+
+# Get model selection options
+model_names = list(model_configs.keys())
+
+
+st.title("AnoLNN")
+st.write("Generalisable and Explainable Video Anomaly Detection with Liquid Time-Constant Networks")
+
+selected_model_name = st.selectbox("Select a model for anomaly detection:", model_names)
+model_info = model_configs[selected_model_name]
+
+model_path = model_info["path"]
+threshold = model_info["threshold"]
+class_weights = model_info["class_weights"]
 
 @st.cache_resource
 def get_feature_extractor():
@@ -27,9 +41,6 @@ def get_feature_extractor():
     return ResNet50(weights='imagenet', include_top=False, pooling='avg')
 
 feature_extractor = get_feature_extractor()
-
-# Define your class weights (adjust as needed)
-class_weights = [0.5, 2.0] 
 
 def focal_loss_with_class_weight(class_weights, gamma=2.0):
     def loss(y_true, y_pred):
@@ -41,13 +52,11 @@ def focal_loss_with_class_weight(class_weights, gamma=2.0):
         return K.mean(-focal_weight * K.log(pt))  # Compute loss
     return loss
 
-# Generate the loss function with the desired parameters
+# Update loss function with selected model's class weights
 loss_fn = focal_loss_with_class_weight(class_weights, gamma=2.0)
 
-# Load the anomaly detection model (ensure that 'anomaly_model.h5' is in your working directory)
-model = load_model("models/roadaccidents-ltc-model-v3-64n-4m-32batch-3-20.keras", custom_objects={'loss': loss_fn})
+model = load_model(model_path, custom_objects={'loss': loss_fn})
 
-st.title("Video Anomaly Detection")
 st.write("Upload a video file to process it and predict anomaly scores.")
 
 uploaded_file = st.file_uploader("Choose a video file", type=["mp4", "avi", "mov"])
@@ -79,18 +88,24 @@ if uploaded_file is not None:
             aggregated_score = np.mean(predictions)
             st.write(f"**Aggregated Anomaly Score:** {aggregated_score:.4f}")
             
-            # Use a threshold to determine if an anomaly is detected (here threshold is 0.5)
-            threshold = 0.5
+            # Use a threshold to determine if an anomaly is detected
             if aggregated_score > threshold:
                 result_label = "Anomaly Detected"
             else:
                 result_label = "Normal"
             st.write(f"**Prediction:** {result_label}")
             
-            # Plot anomaly score for each sequence
-            fig, ax = plt.subplots()
-            ax.plot(range(len(predictions)), predictions, marker='o')
-            ax.set_xlabel("Sequence Index")
-            ax.set_ylabel("Anomaly Score")
-            ax.set_title("Anomaly Scores per Sequence")
-            st.pyplot(fig)
+            # Plot anomaly score for each sequence using Plotly with y-axis scale from 0 to 1
+            fig = px.line(
+                x=list(range(len(predictions))), 
+                y=predictions, 
+                markers=True, 
+                labels={"x": "Sequence Index", "y": "Anomaly Score"},
+                title="Anomaly Scores per Sequence"
+            )
+            fig.update_yaxes(range=[0, 1])  # Set y-axis scale from 0 to 1
+
+            # Add a dashed line for the threshold
+            fig.add_hline(y=threshold, line_dash="dash", line_color="red", annotation_text="Threshold", annotation_position="top right")
+
+            st.plotly_chart(fig)
