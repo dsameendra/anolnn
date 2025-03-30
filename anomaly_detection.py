@@ -122,6 +122,10 @@ def anomaly_detection_page():
     st.title("AnoLNN")
     st.write("Generalisable and Explanable Video Anomaly Detection with Liquid Time-Constant Networks")
     
+    # Initialize tab index in session state if not already there
+    if "active_tab_index" not in st.session_state:
+        st.session_state.active_tab_index = 0
+    
     # Get the model configurations from session state
     model_configs = st.session_state.model_configs
     model_name = st.session_state.get("selected_model", list(model_configs.keys())[0])
@@ -156,7 +160,7 @@ def anomaly_detection_page():
         st.subheader("Uploaded Video")
         st.video(playable_video_path)
 
-        # Process Video button - removed emoji
+        # Process Video button
         process_button = st.button("Process Video", use_container_width=True)
         
         if process_button:
@@ -215,12 +219,18 @@ def anomaly_detection_page():
             # Create tabs for different explanation methods
             explanation_tabs = st.tabs(["GradCAM Explanation", "Integrated Gradients Explanation"])
             
+            # Switch to the active tab based on session state
+            active_tab_index = st.session_state.active_tab_index
+
             # GradCAM Tab
             with explanation_tabs[0]:
                 if not st.session_state.explanation_generated:
                     gradcam_button = st.button("Generate GradCAM Explanation", use_container_width=True)
                     
                     if gradcam_button:
+                        # Set active tab to GradCAM (index 0)
+                        st.session_state.active_tab_index = 0
+                        
                         results = st.session_state.processed_results
                         
                         # Load models if needed
@@ -306,6 +316,9 @@ def anomaly_detection_page():
                         ig_button = st.button("Generate Integrated Gradients", use_container_width=True)
                         
                         if ig_button:
+                            # Set active tab to Integrated Gradients (index 1)
+                            st.session_state.active_tab_index = 1
+                            
                             # Load models if not already loaded
                             with st.spinner("Loading models for integrated gradients..."):
                                 feature_extractor = load_feature_extractor()

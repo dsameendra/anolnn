@@ -55,7 +55,8 @@
             0.8087,
             1.3098
         ],
-        "fps": 1
+        "fps": 1,
+        "description": ""
     },
     "Fighting Detection": {
         "path": "models/Fighting-Detection-ResNet50-LTC-Model.keras",
