@@ -5,7 +5,8 @@
         "class_weights": [
             0.5,
             2.0
-        ]
+        ],
+        "fps": 1
     },
     "Explosion Detection": {
         "path": "models/Explosion-Detection-ResNet50-LTC-Model.keras",
@@ -13,7 +14,8 @@
         "class_weights": [
             0.5,
             2.0
-        ]
+        ],
+        "fps": 1
     },
     "Shooting Detection": {
         "path": "models/Shooting-Detection-ResNet50-LTC-Model.keras",
@@ -21,6 +23,7 @@
         "class_weights": [
             0.5,
             2.0
-        ]
+        ],
+        "fps": 10
     }
 }

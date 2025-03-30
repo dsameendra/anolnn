@@ -36,6 +36,15 @@ def model_management_page():
                         step=0.01
                     )
                     
+                    # Add FPS parameter
+                    new_fps = st.number_input(
+                        "Target FPS for Frame Extraction",
+                        min_value=1, max_value=30,
+                        value=model_info.get("fps", 1),  # Default to 1 if not present
+                        step=1,
+                        help="Frames per second to extract from input videos"
+                    )
+                    
                     # Class weights
                     st.write("Class Weights")
                     col1, col2 = st.columns(2)
@@ -64,6 +73,7 @@ def model_management_page():
                     if submit:
                         # Update the configuration
                         model_configs[model_name]["threshold"] = new_threshold
+                        model_configs[model_name]["fps"] = new_fps
                         model_configs[model_name]["class_weights"] = [new_weight_normal, new_weight_anomaly]
                         
                         # Save to file
@@ -111,6 +121,15 @@ def model_management_page():
                 step=0.01
             )
             
+            # Add FPS parameter for new models
+            new_model_fps = st.number_input(
+                "Target FPS for Frame Extraction",
+                min_value=1, max_value=30,
+                value=1,
+                step=1,
+                help="Frames per second to extract from input videos"
+            )
+            
             # Class weights
             st.write("Class Weights")
             col1, col2 = st.columns(2)
@@ -150,6 +169,7 @@ def model_management_page():
                     model_configs[new_model_name] = {
                         "path": model_path,
                         "threshold": new_model_threshold,
+                        "fps": new_model_fps,
                         "class_weights": [new_model_weight_normal, new_model_weight_anomaly]
                     }
                     

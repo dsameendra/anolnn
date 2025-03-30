@@ -179,7 +179,8 @@ def anomaly_detection_page():
                     video_path, 
                     prediction_model, 
                     feature_extractor, 
-                    threshold
+                    threshold,
+                    target_fps=model_info.get("fps", 1)  # Use the configured FPS or default to 1
                 )
             
             # Convert labeled video to MP4 if needed
