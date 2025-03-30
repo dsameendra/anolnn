@@ -10,6 +10,7 @@ import shutil
 # Import utility functions
 from utils.model_loader import load_feature_extractor, load_prediction_model
 from utils.video_utils import process_video_analysis, generate_explanation
+from integrated_gradients import compute_attributions, plot_attributions
 
 def convert_to_mp4(input_file):
     """
@@ -136,6 +137,7 @@ def anomaly_detection_page():
         st.session_state.processed_results = None
         st.session_state.explanation_generated = False
         st.session_state.just_processed = False
+        st.session_state.ig_explanation_generated = False  # Reset integrated gradients flag
     
     # Store current file for comparison
     if uploaded_file is not None:
@@ -161,6 +163,7 @@ def anomaly_detection_page():
             # Reset state when processing a new video
             st.session_state.explanation_generated = False
             st.session_state.just_processed = True
+            st.session_state.ig_explanation_generated = False
             
             # Load models for current selection
             feature_extractor = None
@@ -207,61 +210,185 @@ def anomaly_detection_page():
             not st.session_state.just_processed):
             display_detection_results(st.session_state.processed_results, threshold, "_persistent")
 
-        # Show "Generate Explanation" button only if video has been processed and explanation not generated yet
-        if st.session_state.processed_results and not st.session_state.explanation_generated:
-            explanation_button = st.button("Generate Explanation", use_container_width=True)
+        # Only show explanation options if video has been processed
+        if st.session_state.processed_results and st.session_state.processed_results["success"]:
+            # Create tabs for different explanation methods
+            explanation_tabs = st.tabs(["GradCAM Explanation", "Integrated Gradients Explanation"])
             
-            if explanation_button:
-                results = st.session_state.processed_results
-                
-                # Load models if needed
-                feature_extractor = None
-                prediction_model = None
-                
-                # Show detailed progress for explanation generation
-                with st.spinner("Loading models for explanation generation..."):
-                    feature_extractor = load_feature_extractor()
-                    prediction_model = load_prediction_model(
-                        model_info["path"], 
-                        model_info["class_weights"]
-                    )
-                
-                # Generate GradCAM visualization with detailed feedback
-                with st.spinner("Generating visual explanation..."):
-                    gradcam_video_path = generate_explanation(
-                        results["original_video_path"],
-                        feature_extractor,
-                        prediction_model,
-                        results["window_size"],
-                        results["target_fps"]
-                    )
+            # GradCAM Tab
+            with explanation_tabs[0]:
+                if not st.session_state.explanation_generated:
+                    gradcam_button = st.button("Generate GradCAM Explanation", use_container_width=True)
                     
-                    if gradcam_video_path and os.path.exists(gradcam_video_path):
-                        st.success("Explanation generated successfully!")
+                    if gradcam_button:
+                        results = st.session_state.processed_results
                         
-                        # Update the results with the explanation path
-                        st.session_state.processed_results["gradcam_video_path"] = gradcam_video_path
-                        st.session_state.explanation_generated = True
+                        # Load models if needed
+                        feature_extractor = None
+                        prediction_model = None
+                        
+                        # Show detailed progress for explanation generation
+                        with st.spinner("Loading models for explanation generation..."):
+                            feature_extractor = load_feature_extractor()
+                            prediction_model = load_prediction_model(
+                                model_info["path"], 
+                                model_info["class_weights"]
+                            )
+                        
+                        # Generate GradCAM visualization with detailed feedback
+                        with st.spinner("Generating GradCAM explanation..."):
+                            gradcam_video_path = generate_explanation(
+                                results["original_video_path"],
+                                feature_extractor,
+                                prediction_model,
+                                results["window_size"],
+                                results["target_fps"]
+                            )
+                            
+                            if gradcam_video_path and os.path.exists(gradcam_video_path):
+                                st.success("GradCAM explanation generated successfully!")
+                                
+                                # Update the results with the explanation path
+                                st.session_state.processed_results["gradcam_video_path"] = gradcam_video_path
+                                st.session_state.explanation_generated = True
+                                
+                                # Display the GradCAM visualization
+                                st.subheader("GradCAM Explanation")
+                                st.video(gradcam_video_path)
+                                st.info("The heatmap highlights regions from the feature extraction which highlights the spatial patterns that contributed to detecting anomalies.")
+                            else:
+                                st.error("Failed to generate GradCAM explanation.")
+                                st.error("Could not generate explanations. The GradCAM visualization process failed.")
+                
+                # Show the explanation if it's already been generated
+                elif st.session_state.explanation_generated:
+                    # Check if the file exists before trying to display it
+                    gradcam_path = st.session_state.processed_results.get("gradcam_video_path")
+                    if gradcam_path and os.path.exists(gradcam_path):
+                        # Convert explanation video to MP4 if needed
+                        playable_gradcam_path = convert_to_mp4(gradcam_path)
                         
                         # Display the GradCAM visualization
-                        st.subheader("Visual Explanation (GradCAM)")
-                        st.video(gradcam_video_path)
-                        st.info("The heatmap highlights regions that contributed most to the anomaly detection decision.")
+                        st.subheader("GradCAM Explanation")
+                        st.video(playable_gradcam_path)
+                        st.info("The heatmap highlights regions from the feature extraction which highlights the spatial patterns that contributed to detecting anomalies.")
                     else:
-                        st.error("Failed to generate visual explanation.")
-                        st.error("Could not generate explanations. The GradCAM visualization process failed.")
-
-        # Show the explanation if it's already been generated
-        elif st.session_state.processed_results and st.session_state.explanation_generated:
-            # Check if the file exists before trying to display it
-            gradcam_path = st.session_state.processed_results.get("gradcam_video_path")
-            if gradcam_path and os.path.exists(gradcam_path):
-                # Convert explanation video to MP4 if needed
-                playable_gradcam_path = convert_to_mp4(gradcam_path)
+                        st.error("GradCAM explanation video file not found. Please try generating it again.")
+            
+            # Integrated Gradients Tab
+            with explanation_tabs[1]:
+                results = st.session_state.processed_results
                 
-                # Display the GradCAM visualization
-                st.subheader("Visual Explanation (GradCAM)")
-                st.video(playable_gradcam_path)
-                st.info("The heatmap highlights regions that contributed most to the anomaly detection decision.")
-            else:
-                st.error("Explanation video file not found. Please try generating it again.") 
+                # Input for selecting sequence to analyze
+                st.subheader("Integrated Gradients Explanation")
+                st.write("Analyze how individual frames contribute to the anomaly detection decision.")
+                
+                # Only show sequence selection if we have results and predictions
+                if results and "predictions" in results:
+                    num_sequences = len(results["predictions"])
+                    
+                    # Add a slider for selecting which sequence to analyze
+                    # Default to the sequence with the highest anomaly score
+                    if "predictions" in results:
+                        max_score_idx = np.argmax(results["predictions"])
+                        sequence_idx = st.slider(
+                            "Select sequence to analyze:", 
+                            0, num_sequences - 1, 
+                            value=int(max_score_idx),
+                            help="Choose a sequence index to analyze its contribution to the model's decision."
+                        )
+                        
+                        # Show the anomaly score for the selected sequence
+                        selected_score = results["predictions"][sequence_idx]
+                        st.info(f"Sequence {sequence_idx} - Anomaly Score: {selected_score:.4f}")
+                        
+                        # Button to generate integrated gradients for the selected sequence
+                        ig_button = st.button("Generate Integrated Gradients", use_container_width=True)
+                        
+                        if ig_button:
+                            # Load models if not already loaded
+                            with st.spinner("Loading models for integrated gradients..."):
+                                feature_extractor = load_feature_extractor()
+                                prediction_model = load_prediction_model(
+                                    model_info["path"], 
+                                    model_info["class_weights"]
+                                )
+                            
+                            # Access the extracted features from the results
+                            if "features" not in results:
+                                # Extract features if needed
+                                with st.spinner("Extracting features from video..."):
+                                    # We need to load the original video and extract features
+                                    # For now, we'll display an error since we need the features
+                                    st.error("Feature extraction data not available in results. Please reprocess the video.")
+                            else:
+                                # Compute integrated gradients for the selected sequence
+                                with st.spinner("Computing integrated gradients for selected sequence..."):
+                                    # Extract the sequence from the features
+                                    start_idx = sequence_idx
+                                    end_idx = start_idx + results["window_size"]
+                                    
+                                    # Ensure indices are within bounds
+                                    if end_idx > len(results["features"]):
+                                        start_idx = len(results["features"]) - results["window_size"]
+                                        end_idx = len(results["features"])
+                                    
+                                    sequence = results["features"][start_idx:end_idx]
+                                    
+                                    # Compute attributions directly on the sequence
+                                    attributions, score = compute_attributions(
+                                        prediction_model,
+                                        sequence,
+                                        steps=200
+                                    )
+                                    
+                                    # Create and display the plot
+                                    fig = plot_attributions(
+                                        attributions,
+                                        f"Integrated Gradients for Sequence {sequence_idx}"
+                                    )
+                                    st.plotly_chart(fig, use_container_width=True)
+                                    
+                                    # Store the results in session state
+                                    if "ig_results" not in st.session_state:
+                                        st.session_state.ig_results = {}
+                                    
+                                    st.session_state.ig_results[sequence_idx] = {
+                                        "attributions": attributions.numpy(),
+                                        "score": score
+                                    }
+                                    
+                                    st.session_state.ig_explanation_generated = True
+                                    
+                                    # More technical explanation in an expandable section
+                                    with st.expander("Interpretation"):
+                                        st.write("""
+                                        Integrated Gradients is an explainability technique that attributes the prediction of a deep learning model to its input features.
+                                        The bar chart shows which frames in the sequence had the most influence on the model's anomaly decision:
+                                        - **Positive values (bars above zero)**: These frames contributed toward detecting an anomaly
+                                        - **Negative values (bars below zero)**: These frames contributed toward classifying as normal
+                                        - **Larger absolute values**: Greater influence on the final decision
+                                        """)
+                                
+                        # Display previously generated IG results if available
+                        elif "ig_results" in st.session_state and sequence_idx in st.session_state.ig_results:
+                            prev_result = st.session_state.ig_results[sequence_idx]
+                            fig = plot_attributions(
+                                prev_result["attributions"],
+                                f"Integrated Gradients for Sequence {sequence_idx}"
+                            )
+                            st.plotly_chart(fig, use_container_width=True)
+                            
+                            # More technical explanation in an expandable section
+                            with st.expander("Interpretation"):
+                                st.write("""
+                                Integrated Gradients is an explainability technique that attributes the prediction of a deep learning model to its input features.
+                                The bar chart shows which frames in the sequence had the most influence on the model's anomaly decision:
+                                - **Positive values (bars above zero)**: These frames contributed toward detecting an anomaly
+                                - **Negative values (bars below zero)**: These frames contributed toward classifying as normal
+                                - **Larger absolute values**: Greater influence on the final decision
+                                """)
+                    else:
+                        st.warning("No prediction data available. Please process the video first.")
+                else:
+                    st.warning("No results available. Please process a video first.") 
