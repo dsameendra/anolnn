@@ -55,7 +55,11 @@ def model_management_page():
                         )
                     
                     # Submit button for this model
-                    submit = st.form_submit_button("Save Changes")
+                    col1, col2 = st.columns([3, 1])
+                    with col1:
+                        submit = st.form_submit_button("Save Changes")
+                    with col2:
+                        remove_button = st.form_submit_button("Remove", type="primary", use_container_width=True)
                     
                     if submit:
                         # Update the configuration
@@ -65,6 +69,30 @@ def model_management_page():
                         # Save to file
                         save_model_configs(model_configs)
                         st.success(f"Model '{model_name}' updated successfully!")
+                    
+                    if remove_button:
+                        # Check if it's the only model
+                        if len(model_configs) <= 1:
+                            st.error("Cannot remove the only model in the system. Please add another model first.")
+                        else:
+                            # Remove model file if it exists
+                            try:
+                                if os.path.exists(model_info["path"]):
+                                    os.remove(model_info["path"])
+                            except Exception as e:
+                                st.warning(f"Could not delete model file: {e}")
+                            
+                            # Remove from configurations
+                            del model_configs[model_name]
+                            
+                            # Save updated configurations
+                            save_model_configs(model_configs)
+                            
+                            # Update session state
+                            st.session_state.model_configs = model_configs
+                            
+                            st.success(f"Model '{model_name}' removed successfully!")
+                            st.rerun()  # Refresh the page to show updated model list
     
     with tab2:
         st.subheader("Add New Model")

@@ -38,44 +38,23 @@ def annotate_video(input_path, output_path, predictions, threshold):
     
     # Configure frame processing
     frame_idx = 0
-    sequence_length = 10  # Matches the length used in feature extraction
-    overlap = 9  # Matches the overlap used in feature extraction
-    num_sequences = len(predictions)
-    
+
     # Get the maximum score for consistent anomaly detection decision
     max_score = max(predictions)
     is_video_anomalous = max_score > threshold
     
-    # Calculate frames per sequence in the original video
-    if frame_count > 0 and num_sequences > 0:
-        # This is how many original frames each prediction covers
-        sequence_frames = (frame_count - 1) // num_sequences + 1
-    else:
-        sequence_frames = 1
-
     # Process each frame
     while cap.isOpened():
         ret, frame = cap.read()
         if not ret:
             break
 
-        # Calculate which sequence index this frame belongs to
-        # Ensure the sequence index does not exceed available predictions
-        sequence_index = min(frame_idx // sequence_frames, num_sequences - 1)
-        
-        # Get the anomaly score for this frame
-        anomaly_score = predictions[sequence_index]
-        is_anomaly = anomaly_score > threshold
-        
         # Create a small semi-transparent overlay for text background
         overlay = frame.copy()
         cv2.rectangle(overlay, (10, 10), (300, 45), (0, 0, 0), -1)
         alpha = 0.6  # Transparency factor
         cv2.addWeighted(overlay, alpha, frame, 1-alpha, 0, frame)
-        
-        # Always display the current anomaly score
-        score_text = f"Score: {anomaly_score:.4f}"
-        
+
         if is_video_anomalous:
             # Add "Anomaly Detected" text in red with score
             cv2.putText(
@@ -88,18 +67,7 @@ def annotate_video(input_path, output_path, predictions, threshold):
                 1,  # Thinner line
                 cv2.LINE_AA
             )
-            
-            # Add score on the right side
-            cv2.putText(
-                frame, 
-                score_text, 
-                (200, 35), 
-                cv2.FONT_HERSHEY_SIMPLEX, 
-                0.6,
-                (255, 255, 255),  # White color
-                1,
-                cv2.LINE_AA
-            )
+
         else:
             # Add "Normal" text in green with score
             cv2.putText(
@@ -113,18 +81,6 @@ def annotate_video(input_path, output_path, predictions, threshold):
                 cv2.LINE_AA
             )
             
-            # Add score on the right side
-            cv2.putText(
-                frame, 
-                score_text, 
-                (150, 35), 
-                cv2.FONT_HERSHEY_SIMPLEX, 
-                0.6,
-                (255, 255, 255),  # White color
-                1,
-                cv2.LINE_AA
-            )
-        
         # Write the frame to the output video
         out.write(frame)
         frame_idx += 1

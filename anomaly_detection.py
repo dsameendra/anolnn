@@ -4,10 +4,46 @@ import plotly.express as px
 import os
 import sys
 import numpy as np
+import subprocess
+import shutil
 
 # Import utility functions
 from utils.model_loader import load_feature_extractor, load_prediction_model
 from utils.video_utils import process_video_analysis, generate_explanation
+
+def convert_to_mp4(input_file):
+    """
+    Convert any video file to MP4 format for better compatibility with Streamlit's video player.
+    
+    Args:
+        input_file: Path to the input video file
+        
+    Returns:
+        Path to the converted MP4 file or original file if conversion not needed
+    """
+    # If already MP4, no conversion needed
+    if input_file.lower().endswith('.mp4'):
+        return input_file
+        
+    # Check if FFmpeg is installed
+    try:
+        subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    except (subprocess.SubprocessError, FileNotFoundError):
+        st.warning("FFmpeg not found. Non-MP4 videos may not play correctly. Install FFmpeg for better compatibility.")
+        return input_file
+        
+    # Convert to MP4
+    output_file = input_file.rsplit('.', 1)[0] + '.mp4'
+    try:
+        subprocess.run(
+            ["ffmpeg", "-i", input_file, "-c:v", "libx264", "-c:a", "aac", "-strict", "experimental", 
+             "-b:a", "192k", "-y", output_file],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True
+        )
+        return output_file
+    except subprocess.SubprocessError:
+        st.warning("Error converting video format. Using original file.")
+        return input_file
 
 def display_detection_results(results, threshold, key_suffix=""):
     """
@@ -80,8 +116,8 @@ def display_detection_results(results, threshold, key_suffix=""):
     st.plotly_chart(fig, use_container_width=True, key=f"anomaly_plot{key_suffix}")
 
 def anomaly_detection_page():
-    st.title("AnoLNN - Video Anomaly Detection")
-    st.write("Upload a video to detect anomalies using Liquid Time-Constant Networks")
+    st.title("AnoLNN")
+    st.write("Generalisable and Explanable Video Anomaly Detection with Liquid Time-Constant Networks")
     
     # Get the model configurations from session state
     model_configs = st.session_state.model_configs
@@ -105,13 +141,16 @@ def anomaly_detection_page():
 
     if uploaded_file is not None:
         # Save the uploaded video to a temporary file
-        tfile = tempfile.NamedTemporaryFile(delete=False)
+        tfile = tempfile.NamedTemporaryFile(delete=False, suffix=f".{uploaded_file.name.split('.')[-1]}")
         tfile.write(uploaded_file.read())
         video_path = tfile.name
+        
+        # Convert to MP4 if necessary for better compatibility
+        playable_video_path = convert_to_mp4(video_path)
 
-        # Display uploaded video in a card-like container
+        # Display uploaded video
         st.subheader("Uploaded Video")
-        st.video(video_path)
+        st.video(playable_video_path)
 
         # Process Video button - removed emoji
         process_button = st.button("Process Video", use_container_width=True)
@@ -143,6 +182,10 @@ def anomaly_detection_page():
                     threshold
                 )
             
+            # Convert labeled video to MP4 if needed
+            if results["success"] and "labeled_video_path" in results:
+                results["labeled_video_path"] = convert_to_mp4(results["labeled_video_path"])
+                
             # Store results in session state for later use
             st.session_state.processed_results = results
             
@@ -210,9 +253,12 @@ def anomaly_detection_page():
             # Check if the file exists before trying to display it
             gradcam_path = st.session_state.processed_results.get("gradcam_video_path")
             if gradcam_path and os.path.exists(gradcam_path):
+                # Convert explanation video to MP4 if needed
+                playable_gradcam_path = convert_to_mp4(gradcam_path)
+                
                 # Display the GradCAM visualization
                 st.subheader("Visual Explanation (GradCAM)")
-                st.video(gradcam_path)
+                st.video(playable_gradcam_path)
                 st.info("The heatmap highlights regions that contributed most to the anomaly detection decision.")
             else:
                 st.error("Explanation video file not found. Please try generating it again.") 

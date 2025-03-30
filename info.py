@@ -1,7 +1,7 @@
 import streamlit as st
 
 def info_page():
-    st.title("AnoLNN - Information Center")
+    st.title("Information")
     
     # Create tabs for different sections
     tab1, tab2 = st.tabs(["About Anomalies", "Model Architecture"])

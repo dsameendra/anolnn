@@ -31,7 +31,6 @@ if 'model_configs' not in st.session_state:
 else:
     model_configs = st.session_state.model_configs
 
-# Main app logic
 def main():
     # Sidebar for navigation
     with st.sidebar:
@@ -47,26 +46,25 @@ def main():
         # Display model info
         model_info = model_configs[selected_model]
         st.info(f"""
-        **Model**: {selected_model}
+        **Selected Model**: {selected_model}\n
         **Threshold**: {model_info['threshold']}
-        **Class Weights**: {model_info['class_weights']}
         """)
         
         st.divider()
         
         # Navigation - updated pages and names
         st.subheader("Navigation")
-        page_names = ["Anomaly Detection", "Information", "Model Management"]
+        page_names = ["Anomaly Detection", "Model Management", "Information"]
         page = st.radio("Go to", page_names, index=page_names.index(st.session_state.current_page))
         st.session_state.current_page = page
 
     # Display the selected page
     if page == "Anomaly Detection":
         anomaly_detection_page()
-    elif page == "Information":
-        info_page()
     elif page == "Model Management":
         model_management_page()
+    elif page == "Information":
+        info_page()
 
 if __name__ == "__main__":
     main() 
