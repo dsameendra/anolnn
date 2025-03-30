@@ -78,7 +78,8 @@ def display_detection_results(results, threshold, key_suffix=""):
         st.metric(
             label="Maximum Anomaly Score", 
             value=f"{max_score:.4f}",
-            delta=f"{max_score - threshold:.4f} from threshold"
+            delta=f"{max_score - threshold:.4f} from threshold",
+            delta_color="inverse"
         )
     
     with col2:
@@ -86,7 +87,8 @@ def display_detection_results(results, threshold, key_suffix=""):
         st.metric(
             label="Aggregated Anomaly Score (Mean)",
             value=f"{aggregated_score:.4f}",
-            delta=f"{aggregated_score - threshold:.4f} from threshold"
+            delta=f"{aggregated_score - threshold:.4f} from threshold",
+            delta_color="inverse"
         )
     
     # Add description about anomaly score calculation

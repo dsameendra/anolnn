@@ -53,14 +53,16 @@ def model_management_page():
                             "Normal Class Weight", 
                             min_value=0.1, max_value=5.0, 
                             value=model_info["class_weights"][0],
-                            step=0.1
+                            step=0.1,
+                            format="%.4f"
                         )
                     with col2:
                         new_weight_anomaly = st.number_input(
                             "Anomaly Class Weight", 
                             min_value=0.1, max_value=5.0, 
                             value=model_info["class_weights"][1],
-                            step=0.1
+                            step=0.1,
+                            format="%.4f"
                         )
                     
                     # Submit button for this model
