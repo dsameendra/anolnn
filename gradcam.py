@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import streamlit as st
 from feature_extractor import extract_frames_from_video, extract_features_from_frames
 from overlapping_sequencing import generate_overlapping_sequences
+import os
 
 def apply_gradcam_overlay(img, heatmap, alpha=0.4):
     """
@@ -93,7 +94,8 @@ def predict_anomalies(sequences, prediction_model):
 
 def process_video_with_gradcam(video_path, output_path, feature_extractor, prediction_model=None, 
                               window_size=10, target_fps=1, frame_size=(224, 224),
-                              last_conv_layer_name="conv5_block3_out", alpha=0.4):
+                              last_conv_layer_name="conv5_block3_out", alpha=0.4,
+                              progress_callback=None):
     """
     Process a video with GradCAM visualization and optionally anomaly prediction.
     
@@ -113,25 +115,42 @@ def process_video_with_gradcam(video_path, output_path, feature_extractor, predi
         frame_size (tuple): Size to resize frames to (width, height).
         last_conv_layer_name (str): Name of the last convolutional layer for GradCAM.
         alpha (float): Transparency of the GradCAM overlay.
+        progress_callback (callable): Optional callback for progress updates (stage, percentage)
     """
     # 1. Extract frames
-    st.info("Extracting frames from video...")
+    if progress_callback:
+        progress_callback("extract", 0)
+    
     frames = extract_frames_from_video(video_path, target_fps, frame_size, convert_to_rgb=True)
     if not frames:
-        st.error("No frames extracted from video.")
-        return
+        raise ValueError("No frames extracted from video.")
     
-    st.info(f"Total frames extracted: {len(frames)}")
+    # Get video properties from source just for reference (not for FPS)
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise ValueError("Could not open source video.")
     
-    # Initialize video writer
+    # Get original duration
+    original_fps = cap.get(cv2.CAP_PROP_FPS)
+    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    
+    # Close video capture
+    cap.release()
+    
+    if progress_callback:
+        progress_callback("extract", 100)
+    
+    # Initialize video writer using target_fps to ensure correct playback speed
+    # This ensures GradCAM video plays at the same rate frames were extracted
     writer = imageio.get_writer(output_path, fps=target_fps, format='FFMPEG', codec='libx264')
     
     # 2. If prediction model is provided, compute anomaly scores
+    if progress_callback:
+        progress_callback("process", 0)
+    
     if prediction_model is not None:
-        st.info("Extracting features and predicting anomalies...")
         # Extract features with preprocessing
         features = extract_features_from_frames(frames, apply_preprocessing=True)
-        st.info(f"Extracted features shape: {np.array(features).shape}")
         
         # 3. Create sequences with stride=1 (maximum overlap)
         sequences = generate_overlapping_sequences(features, window_size, stride=1)
@@ -139,25 +158,30 @@ def process_video_with_gradcam(video_path, output_path, feature_extractor, predi
         if len(sequences) > 0:
             # Convert to numpy array if it's a list
             sequences_array = np.array(sequences)
-            st.info(f"Overlapping sequences shape: {sequences_array.shape}")
             # 4. Predict anomalies
             anomaly_scores = predict_anomalies(sequences, prediction_model)
-            video_anomaly_score = np.mean(anomaly_scores)
-            st.info(f"Video anomaly score: {video_anomaly_score}")
             
             # If we have fewer predictions than frames, pad the predictions
             if len(anomaly_scores) < len(frames):
                 padding = len(frames) - len(anomaly_scores)
                 anomaly_scores = np.pad(anomaly_scores, (0, padding), 'edge')
         else:
-            st.warning("Not enough frames to create sequences for anomaly prediction.")
             anomaly_scores = np.zeros(len(frames))
     else:
         anomaly_scores = np.zeros(len(frames))
     
+    if progress_callback:
+        progress_callback("process", 100)
+        progress_callback("render", 0)
+    
     # 5. Process each frame with GradCAM
-    st.info("Applying GradCAM visualization to frames...")
+    total_frames = len(frames)
     for i, frame in enumerate(frames):
+        # Update progress
+        if progress_callback and i % max(1, total_frames // 10) == 0:  # Update every 10%
+            progress_percentage = (i / total_frames) * 100
+            progress_callback("render", progress_percentage)
+            
         # Prepare image for GradCAM
         img_batch = np.expand_dims(frame.astype("float32"), axis=0)
         img_preprocessed = preprocess_input(img_batch)
@@ -171,5 +195,23 @@ def process_video_with_gradcam(video_path, output_path, feature_extractor, predi
         # Add frame to video
         writer.append_data(overlay_img)
     
+    # Final progress update
+    if progress_callback:
+        progress_callback("render", 100)
+    
     writer.close()
-    st.success(f"GradCAM video processing complete: {output_path}")
+    
+    # Ensure the video is compatible with streamlit, but maintain the target_fps
+    try:
+        # Convert using ffmpeg if available, but preserve the frame rate
+        import shutil
+        if shutil.which("ffmpeg"):
+            temp_output = output_path.replace('.mp4', '_temp.mp4')
+            os.system(f"ffmpeg -i {output_path} -vcodec libx264 -r {target_fps} -pix_fmt yuv420p -f mp4 {temp_output} -y")
+            
+            if os.path.exists(temp_output) and os.path.getsize(temp_output) > 0:
+                os.replace(temp_output, output_path)
+    except Exception as e:
+        print(f"Warning: Failed to convert explanation video: {str(e)}")
+    
+    return output_path

@@ -2,11 +2,25 @@
     "Road Accidents": {
         "path": "models/RoadAccidents-Detection-ResNet50-LTC-Model.keras",
         "threshold": 0.5,
-        "class_weights": [0.5, 2.0]
+        "class_weights": [
+            0.5,
+            2.0
+        ]
     },
     "Old-road accidents": {
         "path": "models/roadaccidents-ltc-model-v3-64n-4m-32batch-3-20.keras",
         "threshold": 0.6,
-        "class_weights": [0.6, 1.8]
+        "class_weights": [
+            0.6,
+            1.8
+        ]
+    },
+    "Explosion Detection": {
+        "path": "models/Explosion_Detection.keras",
+        "threshold": 0.5,
+        "class_weights": [
+            0.5,
+            2.0
+        ]
     }
 }
