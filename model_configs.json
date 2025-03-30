@@ -1,56 +1,87 @@
 {
-  "Road Accidents": {
-    "path": "models/RoadAccidents-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.77,
-    "class_weights": [0.6339, 2.3664],
-    "fps": 1
-  },
-  "Explosion Detection": {
-    "path": "models/Explosion-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.38,
-    "class_weights": [1.1772, 0.8692],
-    "fps": 1
-  },
-  "Arson Detection": {
-    "path": "models/Arson-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.42,
-    "class_weights": [1.0985, 0.9177],
-    "fps": 1
-  },
-  "Shooting Detection": {
-    "path": "models/Shooting-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.65,
-    "class_weights": [0.7518, 1.4927],
-    "fps": 1
-  },
-  "Vandalism Detection": {
-    "path": "models/Vandalism-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.62,
-    "class_weights": [0.8087, 1.3098],
-    "fps": 1
-  },
-  "Shoplifting Detection": {
-    "path": "models/Shoplifting-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.28,
-    "class_weights": [0.8087, 1.3098],
-    "fps": 1
-  },
-  "Fighting Detection": {
-    "path": "models/Fighting-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.27,
-    "class_weights": [1.0824, 0.9293],
-    "fps": 1
-  },
-  "UCSD Pedestrians 1": {
-    "path": "models/UCSDPed1-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.5,
-    "class_weights": [1.0293, 0.9724],
-    "fps": 10
-  },
-  "UCSD Pedestrians 2": {
-    "path": "models/UCSDPed2-Detection-ResNet50-LTC-Model.keras",
-    "threshold": 0.5,
-    "class_weights": [0.9002, 1.1247],
-    "fps": 10
-  }
+    "Road Accidents": {
+        "path": "models/RoadAccidents-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.77,
+        "class_weights": [
+            0.6339,
+            2.3664
+        ],
+        "fps": 1,
+        "description": "Road Accidents Detection Model",
+        "accuracy": 95.0,
+        "auc_score": 0.98,
+        "g1_score": 0.97
+    },
+    "Explosion Detection": {
+        "path": "models/Explosion-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.38,
+        "class_weights": [
+            1.1772,
+            0.8692
+        ],
+        "fps": 1
+    },
+    "Arson Detection": {
+        "path": "models/Arson-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.42,
+        "class_weights": [
+            1.0985,
+            0.9177
+        ],
+        "fps": 1
+    },
+    "Shooting Detection": {
+        "path": "models/Shooting-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.65,
+        "class_weights": [
+            0.7518,
+            1.4927
+        ],
+        "fps": 1
+    },
+    "Vandalism Detection": {
+        "path": "models/Vandalism-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.62,
+        "class_weights": [
+            0.8087,
+            1.3098
+        ],
+        "fps": 1
+    },
+    "Shoplifting Detection": {
+        "path": "models/Shoplifting-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.28,
+        "class_weights": [
+            0.8087,
+            1.3098
+        ],
+        "fps": 1
+    },
+    "Fighting Detection": {
+        "path": "models/Fighting-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.27,
+        "class_weights": [
+            1.0824,
+            0.9293
+        ],
+        "fps": 1
+    },
+    "UCSD Pedestrians 1": {
+        "path": "models/UCSDPed1-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.5,
+        "class_weights": [
+            1.0293,
+            0.9724
+        ],
+        "fps": 10
+    },
+    "UCSD Pedestrians 2": {
+        "path": "models/UCSDPed2-Detection-ResNet50-LTC-Model.keras",
+        "threshold": 0.5,
+        "class_weights": [
+            0.9002,
+            1.1247
+        ],
+        "fps": 10
+    }
 }

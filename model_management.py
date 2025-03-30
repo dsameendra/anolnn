@@ -29,6 +29,42 @@ def model_management_page():
                     # Model path (read-only)
                     st.text_input("Model Path", model_info["path"], disabled=True)
                     
+                    # Model description
+                    new_description = st.text_area(
+                        "Model Description",
+                        value=model_info.get("description", ""),
+                        help="Provide a brief description of the model's purpose and functionality"
+                    )
+                    
+                    # Model performance metrics
+                    st.subheader("Performance Metrics")
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.metric(
+                            label="Accuracy",
+                            value=f"{model_info.get('accuracy', 0.0):.2f}%"
+                        )
+                    with col2:
+                        auc_value = model_info.get("auc_score", 0.0)
+                        if auc_value is not None:
+                            auc_display = auc_value * 100
+                        else:
+                            auc_display = 0.0
+                        st.metric(
+                            label="AUC Score",
+                            value=f"{auc_display:.2f}%"
+                        )
+                    with col3:
+                        g1_value = model_info.get("g1_score", 0.0)
+                        if g1_value is not None:
+                            g1_display = g1_value * 100
+                        else:
+                            g1_display = 0.0
+                        st.metric(
+                            label="G1 Score",
+                            value=f"{g1_display:.2f}%"
+                        )
+                    
                     # Editable parameters
                     new_threshold = st.slider(
                         "Anomaly Detection Threshold",
@@ -77,6 +113,7 @@ def model_management_page():
                         model_configs[model_name]["threshold"] = new_threshold
                         model_configs[model_name]["fps"] = new_fps
                         model_configs[model_name]["class_weights"] = [new_weight_normal, new_weight_anomaly]
+                        model_configs[model_name]["description"] = new_description
                         
                         # Save to file
                         save_model_configs(model_configs)
@@ -113,8 +150,39 @@ def model_management_page():
             # Basic information
             new_model_name = st.text_input("Model Name")
             
+            # Model description
+            new_model_description = st.text_area(
+                "Model Description",
+                help="Provide a brief description of the model's purpose and functionality"
+            )
+            
             # Model file upload
             model_file = st.file_uploader("Upload Model File", type=["keras", "h5"])
+            
+            # Model performance metrics
+            st.subheader("Performance Metrics")
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                new_model_accuracy = st.number_input(
+                    "Accuracy (%)",
+                    min_value=0.0, max_value=100.0,
+                    value=0.0,
+                    format="%.2f"
+                )
+            with col2:
+                new_model_auc = st.number_input(
+                    "AUC Score (%)",
+                    min_value=0.0, max_value=100.0,
+                    value=0.0,
+                    format="%.2f"
+                )
+            with col3:
+                new_model_g1_score = st.number_input(
+                    "G1 Score (%)",
+                    min_value=0.0, max_value=100.0,
+                    value=0.0,
+                    format="%.2f"
+                )
             
             # Parameters
             new_model_threshold = st.slider(
@@ -172,7 +240,11 @@ def model_management_page():
                         "path": model_path,
                         "threshold": new_model_threshold,
                         "fps": new_model_fps,
-                        "class_weights": [new_model_weight_normal, new_model_weight_anomaly]
+                        "class_weights": [new_model_weight_normal, new_model_weight_anomaly],
+                        "description": new_model_description,
+                        "accuracy": new_model_accuracy,
+                        "auc_score": new_model_auc / 100.0,  # Convert to 0-1 range for storage
+                        "g1_score": new_model_g1_score / 100.0,  # Convert to 0-1 range for storage
                     }
                     
                     # Save to file
