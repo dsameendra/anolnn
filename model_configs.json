@@ -84,5 +84,18 @@
             1.1247
         ],
         "fps": 10
+    },
+    "FrameLevel-RoadAccidents": {
+        "path": "models/FrameLevel-RoadAccidents.keras",
+        "threshold": 0.55,
+        "fps": 1,
+        "class_weights": [
+            0.5886,
+            3.3207
+        ],
+        "description": "",
+        "accuracy": 0.0,
+        "auc_score": 0.0,
+        "g1_score": 0.0
     }
 }
