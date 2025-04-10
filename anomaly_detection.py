@@ -6,10 +6,12 @@ import sys
 import numpy as np
 import subprocess
 import shutil
+import cv2
 
 # Import utility functions
 from utils.model_loader import load_feature_extractor, load_prediction_model
 from utils.video_utils import process_video_analysis, generate_explanation
+from gradcam import generate_single_frame_gradcam, plot_gradcam_explanation
 from integrated_gradients import compute_attributions, plot_attributions
 
 def convert_to_mp4(input_file):
@@ -224,66 +226,131 @@ def anomaly_detection_page():
 
             # GradCAM Tab
             with explanation_tabs[0]:
-                if not st.session_state.explanation_generated:
-                    gradcam_button = st.button("Generate GradCAM Explanation", use_container_width=True)
+                results = st.session_state.processed_results
+                
+                # Input for selecting frame to analyze
+                st.subheader("GradCAM Explanation")
+                st.write("Analyze which regions of individual frames contributed to the anomaly detection decision.")
+                
+                # Only show frame selection if we have results and predictions
+                if results and "predictions" in results:
+                    # Get the target FPS from model info
+                    target_fps = model_info.get("fps", 1)
+                    
+                    # Get total number of frames from the video
+                    cap = cv2.VideoCapture(results["original_video_path"])
+                    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+                    original_fps = int(cap.get(cv2.CAP_PROP_FPS))
+                    cap.release()
+                    
+                    # Calculate the number of frames at target FPS
+                    duration = total_frames / original_fps
+                    total_frames_at_target_fps = int(duration * target_fps)
+                    
+                    # Add a slider for selecting which frame to analyze
+                    frame_idx = st.slider(
+                        "Select frame to analyze:", 
+                        0, total_frames_at_target_fps - 1, 
+                        value=0,
+                        help=f"Choose which frame to analyze (at {target_fps} FPS).",
+                        key="gradcam_frame_slider"
+                    )
+                    
+                    # Calculate which sequence this frame belongs to
+                    window_size = results.get("window_size", 10)
+                    sequence_idx = frame_idx // window_size
+
+                    # Button to generate GradCAM for the selected frame
+                    gradcam_button = st.button("Generate GradCAM", use_container_width=True)
                     
                     if gradcam_button:
                         # Set active tab to GradCAM (index 0)
                         st.session_state.active_tab_index = 0
                         
-                        results = st.session_state.processed_results
-                        
-                        # Load models if needed
-                        feature_extractor = None
-                        prediction_model = None
-                        
-                        # Show detailed progress for explanation generation
-                        with st.spinner("Loading models for explanation generation..."):
+                        # Load models if not already loaded
+                        with st.spinner("Loading models for GradCAM..."):
                             feature_extractor = load_feature_extractor()
                             prediction_model = load_prediction_model(
                                 model_info["path"], 
                                 model_info["class_weights"]
                             )
                         
-                        # Generate GradCAM visualization with detailed feedback
-                        with st.spinner("Generating GradCAM explanation..."):
-                            gradcam_video_path = generate_explanation(
-                                results["original_video_path"],
-                                feature_extractor,
-                                prediction_model,
-                                results["window_size"],
-                                results["target_fps"]
-                            )
+                        # Get the frame from the original video at the correct frame rate
+                        cap = cv2.VideoCapture(results["original_video_path"])
+                        original_fps = int(cap.get(cv2.CAP_PROP_FPS))
+                        
+                        # Calculate the actual frame number in the original video
+                        time_in_seconds = frame_idx / target_fps
+                        actual_frame_number = int(time_in_seconds * original_fps)
+                        
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, actual_frame_number)
+                        ret, frame = cap.read()
+                        cap.release()
+                        
+                        if ret:
+                            # Convert BGR to RGB
+                            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                             
-                            if gradcam_video_path and os.path.exists(gradcam_video_path):
-                                st.success("GradCAM explanation generated successfully!")
+                            # Generate GradCAM visualization
+                            with st.spinner("Computing GradCAM for selected frame..."):
+                                original_frame, gradcam_frame, heatmap = generate_single_frame_gradcam(
+                                    frame,
+                                    feature_extractor
+                                )
                                 
-                                # Update the results with the explanation path
-                                st.session_state.processed_results["gradcam_video_path"] = gradcam_video_path
+                                # Create and display the plot
+                                fig = plot_gradcam_explanation(
+                                    gradcam_frame,
+                                    f"GradCAM for Frame {frame_idx}"
+                                )
+                                st.plotly_chart(fig, use_container_width=True)
+                                
+                                # Store the results in session state
+                                if "gradcam_results" not in st.session_state:
+                                    st.session_state.gradcam_results = {}
+                                
+                                st.session_state.gradcam_results[str(frame_idx)] = {
+                                    "gradcam_frame": gradcam_frame,
+                                }
+                                
                                 st.session_state.explanation_generated = True
                                 
-                                # Display the GradCAM visualization
-                                st.subheader("GradCAM Explanation")
-                                st.video(gradcam_video_path)
-                                st.info("The heatmap highlights regions from the feature extraction which highlights the spatial patterns that contributed to detecting anomalies.")
-                            else:
-                                st.error("Failed to generate GradCAM explanation.")
-                                st.error("Could not generate explanations. The GradCAM visualization process failed.")
-                
-                # Show the explanation if it's already been generated
-                elif st.session_state.explanation_generated:
-                    # Check if the file exists before trying to display it
-                    gradcam_path = st.session_state.processed_results.get("gradcam_video_path")
-                    if gradcam_path and os.path.exists(gradcam_path):
-                        # Convert explanation video to MP4 if needed
-                        playable_gradcam_path = convert_to_mp4(gradcam_path)
+                                # More technical explanation in an expandable section
+                                with st.expander("Interpretation"):
+                                    st.write("""
+                                    GradCAM (Gradient-weighted Class Activation Mapping) is a technique that highlights the regions in an image that were most important for the model's decision.
+                                    
+                                    The visualization shows:
+                                    - **Red/Yellow regions**: Areas that strongly contributed to detecting an anomaly
+                                    - **Blue regions**: Areas that were less important for the anomaly detection
+                                    
+                                    The intensity of the colors indicates the relative importance of each region in the model's decision-making process.
+                                    """)
+                        else:
+                            st.error("Failed to extract frame from video.")
+                    
+                    # Display previously generated GradCAM results if available
+                    elif "gradcam_results" in st.session_state and str(frame_idx) in st.session_state.gradcam_results:
+                        prev_result = st.session_state.gradcam_results[str(frame_idx)]
+                        fig = plot_gradcam_explanation(
+                            prev_result["gradcam_frame"],
+                            f"GradCAM for Frame {frame_idx}"
+                        )
+                        st.plotly_chart(fig, use_container_width=True)
                         
-                        # Display the GradCAM visualization
-                        st.subheader("GradCAM Explanation")
-                        st.video(playable_gradcam_path)
-                        st.info("The heatmap highlights regions from the feature extraction which highlights the spatial patterns that contributed to detecting anomalies.")
-                    else:
-                        st.error("GradCAM explanation video file not found. Please try generating it again.")
+                        # More technical explanation in an expandable section
+                        with st.expander("Interpretation"):
+                            st.write("""
+                            GradCAM (Gradient-weighted Class Activation Mapping) is a technique that highlights the regions in an image that were most important for the model's decision.
+                            
+                            The visualization shows:
+                            - **Red/Yellow regions**: Areas that strongly contributed to detecting an anomaly
+                            - **Blue regions**: Areas that were less important for the anomaly detection
+                            
+                            The intensity of the colors indicates the relative importance of each region in the model's decision-making process.
+                            """)
+                else:
+                    st.warning("No results available. Please process a video first.")
             
             # Integrated Gradients Tab
             with explanation_tabs[1]:
