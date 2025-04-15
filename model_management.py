@@ -55,14 +55,14 @@ def model_management_page():
                             value=f"{auc_display:.2f}%"
                         )
                     with col3:
-                        g1_value = model_info.get("g1_score", 0.0)
-                        if g1_value is not None:
-                            g1_display = g1_value * 100
+                        ap_value = model_info.get("ap_score", 0.0)
+                        if ap_value is not None:
+                            ap_display = ap_value * 100
                         else:
-                            g1_display = 0.0
+                            ap_display = 0.0
                         st.metric(
-                            label="G1 Score",
-                            value=f"{g1_display:.2f}%"
+                            label="AP Score",
+                            value=f"{ap_display:.2f}%"
                         )
                     
                     # Editable parameters
@@ -177,8 +177,8 @@ def model_management_page():
                     format="%.2f"
                 )
             with col3:
-                new_model_g1_score = st.number_input(
-                    "G1 Score (%)",
+                new_model_ap_score = st.number_input(
+                    "AP Score (%)",
                     min_value=0.0, max_value=100.0,
                     value=0.0,
                     format="%.2f"
@@ -244,7 +244,7 @@ def model_management_page():
                         "description": new_model_description,
                         "accuracy": new_model_accuracy,
                         "auc_score": new_model_auc / 100.0,  # Convert to 0-1 range for storage
-                        "g1_score": new_model_g1_score / 100.0,  # Convert to 0-1 range for storage
+                        "ap_score": new_model_ap_score / 100.0,  # Convert to 0-1 range for storage
                     }
                     
                     # Save to file

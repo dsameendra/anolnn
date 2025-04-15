@@ -10,7 +10,20 @@
         "description": "Road Accidents Detection Model",
         "accuracy": 95.0,
         "auc_score": 0.98,
-        "g1_score": 0.97
+        "ap_score": 0.82
+    },
+    "RoadAccidentsV2": {
+        "path": "models/FrameLevel-RoadAccidents.keras",
+       "threshold": 0.77,
+        "class_weights": [
+            0.6339,
+            2.3664
+        ],
+        "fps": 1,
+        "description": "Final Road Accidents Detection Model",
+        "accuracy": 96.0,
+        "auc_score": 0.9787,
+        "ap_score": 0.8245
     },
     "Explosion Detection": {
         "path": "models/Explosion-Detection-ResNet50-LTC-Model.keras",
@@ -19,7 +32,11 @@
             1.1772,
             0.8692
         ],
-        "fps": 1
+        "fps": 1,
+        "description": "Detect explosions",
+        "accuracy": 93.0,
+        "auc_score": 0.9715,
+        "ap_score": 0.8773
     },
     "Arson Detection": {
         "path": "models/Arson-Detection-ResNet50-LTC-Model.keras",
@@ -84,18 +101,5 @@
             1.1247
         ],
         "fps": 10
-    },
-    "FrameLevel-RoadAccidents": {
-        "path": "models/FrameLevel-RoadAccidents.keras",
-        "threshold": 0.55,
-        "fps": 1,
-        "class_weights": [
-            0.5886,
-            3.3207
-        ],
-        "description": "",
-        "accuracy": 0.0,
-        "auc_score": 0.0,
-        "g1_score": 0.0
     }
 }
