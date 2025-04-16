@@ -3,22 +3,10 @@ from tensorflow.keras.applications.resnet50 import ResNet50, preprocess_input
 import cv2
 import numpy as np
 
-# Initialize the ResNet50 model with global average pooling
+# initialize the ResNet50 model with global average pooling
 feature_extractor = ResNet50(weights='imagenet', include_top=False, pooling='avg')
 
 def extract_frames_from_video(video_path, target_fps=1, frame_size=(224, 224), convert_to_rgb=True):
-    """
-    Extract frames from a video at a specified target FPS.
-
-    Parameters:
-        video_path (str): Path to the video file.
-        target_fps (float): Desired number of frames to extract per second.
-        frame_size (tuple): Target size for frames (width, height). If None, no resizing is done.
-        convert_to_rgb (bool): Whether to convert frames from BGR to RGB.
-
-    Returns:
-        List of frames extracted from the video.
-    """
     cap = cv2.VideoCapture(video_path)
     frames_list = []
     frame_count = 0
@@ -55,19 +43,10 @@ def extract_frames_from_video(video_path, target_fps=1, frame_size=(224, 224), c
 def extract_feature(frame, apply_preprocessing=True, resize=True):
     """
     Preprocess a frame and extract features using ResNet50.
-    Following the preprocessing pipeline:
-    1. Optional highlight suppression, gamma correction, CLAHE
-    2. RGB conversion (if needed)
-    3. Resizing to 224x224 (if needed)
+    1. Highlight suppression, gamma correction, CLAHE
+    2. RGB conversion 
+    3. Resizing to 224x224 
     4. Feature extraction using ResNet50
-    
-    Parameters:
-        frame (np.array): Input frame (BGR or RGB)
-        apply_preprocessing (bool): Whether to apply preprocessing steps
-        resize (bool): Whether to resize the frame to 224x224
-        
-    Returns:
-        features (np.array): Extracted feature vector
     """
     # Apply custom preprocessing if requested
     if apply_preprocessing:
@@ -94,33 +73,9 @@ def extract_feature(frame, apply_preprocessing=True, resize=True):
     return features
 
 def is_rgb(image):
-    """
-    Helper function to check if an image is likely in RGB format.
-    This is a heuristic since we can't directly determine color format.
-    
-    Parameters:
-        image (np.array): Image array
-        
-    Returns:
-        bool: True if likely RGB, False if likely BGR
-    """
-    # We'll assume that if the image has been read from OpenCV,
-    # it's in BGR format, otherwise it's in RGB format.
-    # This is a placeholder - in a real system you might need
-    # metadata to definitively determine this.
     return hasattr(image, '_is_rgb') and image._is_rgb
 
 def extract_features_from_frames(frames, apply_preprocessing=True):
-    """
-    Extract features from a list of frames.
-    
-    Parameters:
-        frames (list): List of input frames
-        apply_preprocessing (bool): Whether to apply preprocessing steps
-        
-    Returns:
-        features_list (list): List of feature vectors
-    """
     features_list = []
     
     for frame in frames:
@@ -130,21 +85,9 @@ def extract_features_from_frames(frames, apply_preprocessing=True):
     return features_list
 
 def extract_features_from_video(video_path, target_fps=1, apply_preprocessing=True):
-    """
-    Extract features from frames of a given video at a specified target FPS.
 
-    Parameters:
-        video_path (str): Path to the video file.
-        target_fps (float): Desired number of frames to process per second.
-        apply_preprocessing (bool): Whether to apply preprocessing steps.
-
-    Returns:
-        List of feature vectors extracted from the frames.
-    """
-    # Extract frames in BGR format (no conversion, no resizing)
     frames = extract_frames_from_video(video_path, target_fps, frame_size=None, convert_to_rgb=False)
     
-    # Extract features with preprocessing
     features_list = extract_features_from_frames(frames, apply_preprocessing)
     
     return features_list

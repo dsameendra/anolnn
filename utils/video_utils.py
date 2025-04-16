@@ -5,6 +5,7 @@ import os
 from feature_extractor import extract_features_from_video, extract_frames_from_video
 from overlapping_sequencing import generate_overlapping_sequences
 import streamlit as st
+import time
 
 def annotate_video(input_path, output_path, predictions, threshold):
     """
@@ -16,13 +17,13 @@ def annotate_video(input_path, output_path, predictions, threshold):
         predictions (array): Array of anomaly scores for each sequence.
         threshold (float): Threshold for anomaly detection.
     """
-    # Open the video file
+
     cap = cv2.VideoCapture(input_path)
     if not cap.isOpened():
         st.error("Error: Could not open video file")
         return False
         
-    # Get video properties
+
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = int(cap.get(cv2.CAP_PROP_FPS))
@@ -32,18 +33,14 @@ def annotate_video(input_path, output_path, predictions, threshold):
     if fps <= 0:
         fps = 30  # Default to 30 fps if invalid
     
-    # Create a VideoWriter object that matches the original video's FPS
     fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # Use MP4V codec for better compatibility
     out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
     
-    # Configure frame processing
     frame_idx = 0
 
-    # Get the maximum score for consistent anomaly detection decision
     max_score = max(predictions)
     is_video_anomalous = max_score > threshold
     
-    # Process each frame
     while cap.isOpened():
         ret, frame = cap.read()
         if not ret:
@@ -56,7 +53,7 @@ def annotate_video(input_path, output_path, predictions, threshold):
         cv2.addWeighted(overlay, alpha, frame, 1-alpha, 0, frame)
 
         if is_video_anomalous:
-            # Add "Anomaly Detected" text in red with score
+            # Add "Anomaly Detected" text in red
             cv2.putText(
                 frame, 
                 "Anomaly Detected", 
@@ -69,7 +66,7 @@ def annotate_video(input_path, output_path, predictions, threshold):
             )
 
         else:
-            # Add "Normal" text in green with score
+            # Add "Normal" text in green
             cv2.putText(
                 frame, 
                 "Normal", 
@@ -81,7 +78,6 @@ def annotate_video(input_path, output_path, predictions, threshold):
                 cv2.LINE_AA
             )
             
-        # Write the frame to the output video
         out.write(frame)
         frame_idx += 1
 
@@ -89,21 +85,19 @@ def annotate_video(input_path, output_path, predictions, threshold):
     cap.release()
     out.release()
     
-    # Try to convert the video to a format streamlit can display using multiple methods
+    # convert the video to a format streamlit can display
     try:
-        # First try using ffmpeg (external command)
+        # use ffmpeg to convert the video to a compatible format
         import shutil
         if shutil.which("ffmpeg"):
-            # Create a temporary file for the final video
             final_output = output_path.replace('.mp4', '_final.mp4')
-            # Keep the original FPS to maintain proper playback speed
             os.system(f"ffmpeg -i {output_path} -vcodec libx264 -r {fps} -pix_fmt yuv420p -f mp4 {final_output} -y")
             
             # If successful, replace the original file
             if os.path.exists(final_output) and os.path.getsize(final_output) > 0:
                 os.replace(final_output, output_path)
         else:
-            # If ffmpeg is not available, try using imageio
+            # If ffmpeg is unable to do it, try using imageio
             try:
                 import imageio
                 frames = []
@@ -115,14 +109,13 @@ def annotate_video(input_path, output_path, predictions, threshold):
                     frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 cap.release()
                 
-                # Use the original FPS for the output video
                 imageio.mimsave(output_path.replace('.mp4', '_imageio.mp4'), frames, fps=fps)
                 if os.path.exists(output_path.replace('.mp4', '_imageio.mp4')):
                     os.replace(output_path.replace('.mp4', '_imageio.mp4'), output_path)
             except Exception as e:
                 st.warning(f"Imageio conversion failed: {str(e)}")
                 
-                # Last resort: try with OpenCV VideoWriter with a different codec
+                # else try using cv2 with an alternative codec
                 try:
                     cap = cv2.VideoCapture(output_path)
                     fourcc_alt = cv2.VideoWriter_fourcc(*'H264')
@@ -168,22 +161,18 @@ def generate_explanation(video_path, feature_extractor, prediction_model, window
     Returns:
         str: Path to the generated GradCAM video
     """
-    # Create temp directory if it doesn't exist
+
+    # the temp directory
     os.makedirs("temp", exist_ok=True)
     
-    # Output path - use the input video name for consistency
     gradcam_video_path = os.path.join("temp", "gradcam_video.mp4")
     
-    # Generate GradCAM visualization with detailed progress steps
     from gradcam import process_video_with_gradcam
     
-    # Create a progress placeholder
     progress_placeholder = st.empty()
     
-    # Step 1: Initial setup
     progress_placeholder.info("Step 1/3: Extracting frames for visualization")
-    
-    # Step 2: Processing gradcam
+
     def progress_callback(stage, progress):
         if stage == "extract":
             progress_placeholder.info(f"Step 1/3: Extracting frames ({progress:.0f}% complete)")
@@ -192,7 +181,6 @@ def generate_explanation(video_path, feature_extractor, prediction_model, window
         elif stage == "render":
             progress_placeholder.info(f"Step 3/3: Rendering explanation video ({progress:.0f}% complete)")
     
-    # Process the video with gradcam
     try:
         process_video_with_gradcam(
             video_path, 
@@ -201,35 +189,28 @@ def generate_explanation(video_path, feature_extractor, prediction_model, window
             prediction_model=prediction_model,
             window_size=window_size, 
             target_fps=target_fps,
-            progress_callback=progress_callback  # Pass the callback if supported
+            progress_callback=progress_callback # give callback function to update progress
         )
         
-        # If no error, mark success
-        progress_placeholder.success("Visual explanation generated successfully!")
+        progress_placeholder.success("Visual explanation generated successfully!") # mark as success
     except Exception as e:
+        # show errorr and ontinue to function without failing
         progress_placeholder.error(f"Error generating explanation: {str(e)}")
-        # Continue without failing
     
-    # Clear the progress placeholder after a delay
-    import time
-    time.sleep(1)  # Give user time to see the success message
+    time.sleep(1)  # small delay to let user  see the success message
     progress_placeholder.empty()
     
-    # Verify the output file exists and has content
+    # verify the output file exists and has content
     if not os.path.exists(gradcam_video_path) or os.path.getsize(gradcam_video_path) == 0:
         st.error("Failed to generate GradCAM visualization.")
         return None
         
-    # Ensure video compatibility with Streamlit players    
     try:
         import shutil
         if shutil.which("ffmpeg"):
-            # Create a file with consistent FPS for better playback
             final_path = os.path.join("temp", "gradcam_final.mp4")
-            # Explicitly set the FPS to match the target_fps used for extraction
             os.system(f"ffmpeg -i {gradcam_video_path} -vcodec libx264 -r {target_fps} -pix_fmt yuv420p -f mp4 {final_path} -y")
             
-            # If successful, use this as the final output
             if os.path.exists(final_path) and os.path.getsize(final_path) > 0:
                 os.replace(final_path, gradcam_video_path)
     except Exception as e:
@@ -254,7 +235,7 @@ def process_video_analysis(video_path, prediction_model, feature_extractor, thre
     Returns:
         dict: Dictionary containing analysis results and paths to generated videos
     """
-    # Create temp directory if it doesn't exist
+    # temp directory
     os.makedirs("temp", exist_ok=True)
     
     # Output paths
@@ -273,27 +254,25 @@ def process_video_analysis(video_path, prediction_model, feature_extractor, thre
             "message": "Not enough frames to form a sequence. The video may be too short for analysis."
         }
     
-    # Create overlapping sequences
+    # create overlapping sequences
     progress_placeholder.info("Step 2/3: Creating sequence windows and analyzing patterns")
     sequences = generate_overlapping_sequences(features, window_size, stride=1)
     sequences_array = np.array(sequences)
     
-    # Predict anomalies
+    # predict anomalies
     predictions = prediction_model.predict(sequences_array).flatten()
     
-    # Check if any sequence exceeds the threshold
+    # check if any sequence exceeds the threshold
     any_anomaly = any(pred > threshold for pred in predictions)
     max_score = max(predictions)
     max_index = list(predictions).index(max_score)
     
-    # For backward compatibility, still compute aggregated score
     aggregated_score = np.mean(predictions)
     result_label = "Anomaly" if any_anomaly else "Normal"
     
-    # Generate labeled video
+    # generate labeled video
     progress_placeholder.info("Step 3/3: Generating annotated video with detection results")
     
-    # Pass target_fps to annotate_video function by adding it to a dictionary
     annotation_params = {
         'predictions': predictions,
         'threshold': threshold,
@@ -302,7 +281,7 @@ def process_video_analysis(video_path, prediction_model, feature_extractor, thre
     }
     annotation_success = annotate_video(video_path, labeled_video_path, predictions, threshold)
     
-    # Clear progress placeholder
+    # clear progress placeholder
     progress_placeholder.empty()
     
     if not annotation_success:
@@ -311,14 +290,14 @@ def process_video_analysis(video_path, prediction_model, feature_extractor, thre
             "message": "Failed to annotate the video. Please check if the video format is supported."
         }
     
-    # Verify the labeled video exists
+    # see if labeled video exists
     if not os.path.exists(labeled_video_path) or os.path.getsize(labeled_video_path) == 0:
         return {
             "success": False,
             "message": "Generated video is empty or not found. Please try a different video format."
         }
     
-    # Generate GradCAM video if requested
+    # generate GradCAM video if requested
     if use_gradcam:
         gradcam_video_path = generate_explanation(
             video_path, 
@@ -328,7 +307,7 @@ def process_video_analysis(video_path, prediction_model, feature_extractor, thre
             target_fps
         )
     
-    # Return results
+    # return results
     return {
         "success": True,
         "predictions": predictions,

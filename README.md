@@ -26,15 +26,16 @@ anolnn/
 
 ## Usage
 
-1. Run the Streamlit app:
+1. Install requirements with `pip install -r requirements.txt`
+2. Run the Streamlit app:
 
 ```bash
 streamlit run app.py
 ```
 
-2. Upload a video file through the interface
-3. Select a model and process the video
-4. View the results and explanations
+3. Upload a video file through the interface
+4. Select a model and process the video
+5. View the results and explanations
 
 ## Dependencies
 

@@ -8,11 +8,6 @@ def apply_gradcam_overlay(img, heatmap, alpha=0.4):
     """
     Apply a GradCAM heatmap overlay onto an image.
     
-    Args:
-        img (np.array): The original image array in RGB.
-        heatmap (np.array): The GradCAM heatmap.
-        alpha (float): Transparency factor for the heatmap overlay.
-
     Returns:
         overlay_img (np.array): The resulting image with GradCAM overlay.
     """
@@ -74,52 +69,19 @@ def compute_gradcam_heatmap(img_array, model, last_conv_layer_name="conv5_block3
     return heatmap.numpy()
 
 def generate_single_frame_gradcam(frame, feature_extractor, last_conv_layer_name="conv5_block3_out", alpha=0.4):
-    """
-    Generate GradCAM visualization for a single frame.
-    
-    Args:
-        frame (np.array): Input frame in RGB format
-        feature_extractor (tf.keras.Model): Feature extraction model
-        last_conv_layer_name (str): Name of the last convolutional layer
-        alpha (float): Transparency of the GradCAM overlay
-        
-    Returns:
-        tuple: (original_frame, gradcam_frame, heatmap)
-    """
-    # Prepare image for GradCAM
+    # prep image for GradCAM
     img_batch = np.expand_dims(frame.astype("float32"), axis=0)
     img_preprocessed = preprocess_input(img_batch)
-    
-    # Generate GradCAM heatmap
     heatmap = compute_gradcam_heatmap(img_preprocessed, feature_extractor, last_conv_layer_name)
-    
-    # Apply overlay
     overlay_img = apply_gradcam_overlay(frame, heatmap, alpha)
     
     return frame, overlay_img, heatmap
 
 def plot_gradcam_explanation(gradcam_frame, title="GradCAM Explanation"):
-    """
-    Create a Plotly figure showing the GradCAM overlay.
-    
-    Args:
-        original_frame (np.array): Original input frame
-        gradcam_frame (np.array): Frame with GradCAM overlay
-        heatmap (np.array): Raw heatmap values
-        title (str): Plot title
-        
-    Returns:
-        Plotly figure object
-    """
-    # Create figure with just the GradCAM overlay
-    fig = go.Figure()
-    
-    # Add GradCAM overlay
+    fig = go.Figure()    
     fig.add_trace(
         go.Image(z=gradcam_frame)
-    )
-    
-    # Update layout
+    )    
     fig.update_layout(
         title=title,
         height=650,

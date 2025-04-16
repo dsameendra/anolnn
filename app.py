@@ -1,20 +1,15 @@
 import streamlit as st
 import os
 import sys
-import json
 
-# Add utils to path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-# Import pages from root directory instead of pages folder
 from anomaly_detection import anomaly_detection_page
 from info import info_page
 from model_management import model_management_page, save_model_configs
-
-# Import utility functions
 from utils.model_loader import load_model_configs
 
-# Initialize session state variables
+# initialize session state variables
 if 'processed_results' not in st.session_state:
     st.session_state.processed_results = None
 if 'explanation_generated' not in st.session_state:
@@ -24,7 +19,7 @@ if 'just_processed' not in st.session_state:
 if 'current_page' not in st.session_state:
     st.session_state.current_page = "Anomaly Detection"
 
-# Load model configurations
+# load model configurations
 if 'model_configs' not in st.session_state:
     model_configs = load_model_configs()
     st.session_state.model_configs = model_configs
@@ -32,18 +27,18 @@ else:
     model_configs = st.session_state.model_configs
 
 def main():
-    # Sidebar for navigation
+    # sidebar for navigation
     with st.sidebar:
         st.title("AnoLNN")
         st.caption("Video Anomaly Detection")
         
-        # Model selection
+        # model selection
         st.subheader("Model Selection")
         model_names = list(model_configs.keys())
         selected_model = st.selectbox("Select Model", model_names)
         st.session_state.selected_model = selected_model
         
-        # Display model info
+        # display sleected model info
         model_info = model_configs[selected_model]
         st.info(f"""
         **Selected Model**: {selected_model}\n
@@ -52,13 +47,11 @@ def main():
         
         st.divider()
         
-        # Navigation - updated pages and names
         st.subheader("Navigation")
         page_names = ["Anomaly Detection", "Model Management", "Information"]
         page = st.radio("Go to", page_names, index=page_names.index(st.session_state.current_page))
         st.session_state.current_page = page
 
-    # Display the selected page
     if page == "Anomaly Detection":
         anomaly_detection_page()
     elif page == "Model Management":

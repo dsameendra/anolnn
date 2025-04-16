@@ -15,20 +15,11 @@ from gradcam import generate_single_frame_gradcam, plot_gradcam_explanation
 from integrated_gradients import compute_attributions, plot_attributions
 
 def convert_to_mp4(input_file):
-    """
-    Convert any video file to MP4 format for better compatibility with Streamlit's video player.
-    
-    Args:
-        input_file: Path to the input video file
-        
-    Returns:
-        Path to the converted MP4 file or original file if conversion not needed
-    """
-    # If already MP4, no conversion needed
+    # if already MP4, no conversion needed
     if input_file.lower().endswith('.mp4'):
         return input_file
-        
-    # Check if FFmpeg is installed
+
+    # run subprocess to keep the ui responsive during conversion    
     try:
         subprocess.run(["ffmpeg", "-version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
     except (subprocess.SubprocessError, FileNotFoundError):
@@ -49,14 +40,6 @@ def convert_to_mp4(input_file):
         return input_file
 
 def display_detection_results(results, threshold, key_suffix=""):
-    """
-    Display anomaly detection results in the Streamlit app.
-    
-    Args:
-        results: Dictionary containing detection results
-        threshold: Anomaly detection threshold
-        key_suffix: Suffix to add to element keys for uniqueness
-    """
     # Check if any sequence is anomalous based on max score
     max_score = max(results["predictions"])
     any_anomaly = max_score > threshold
@@ -94,18 +77,18 @@ def display_detection_results(results, threshold, key_suffix=""):
             delta_color="inverse"
         )
     
-    # Add description about anomaly score calculation
+    # about anomaly score calculation
     st.caption("""
     Anomaly score represents the model's confidence that a sequence contains abnormal activity.
     Maximum score shows the highest anomaly value detected, while aggregated score shows the mean of all predictions.
     Higher scores indicate higher likelihood of anomaly.
     """)
     
-    # Display the labeled video
+    # display the labeled video
     st.subheader("Analyzed Video")
     st.video(results["labeled_video_path"])
     
-    # Plot anomaly scores below the video
+    # plot anomaly scores below the video
     st.subheader("Anomaly Score Analysis")
     fig = px.line(
         x=list(range(len(results["predictions"]))), 
@@ -124,45 +107,41 @@ def anomaly_detection_page():
     st.title("AnoLNN")
     st.write("Generalisable and Explanable Video Anomaly Detection with Liquid Time-Constant Networks")
     
-    # Initialize tab index in session state if not already there
+    # initialize tab index in session state if not already there
     if "active_tab_index" not in st.session_state:
         st.session_state.active_tab_index = 0
     
-    # Get the model configurations from session state
+    # get the model configurations from session state
     model_configs = st.session_state.model_configs
     model_name = st.session_state.get("selected_model", list(model_configs.keys())[0])
     model_info = model_configs[model_name]
     threshold = model_info["threshold"]
     
-    # File upload
+    # file upload
     uploaded_file = st.file_uploader("Choose a video file", type=["mp4", "avi", "mov"], 
                                       key="video_uploader")
     
-    # Clear previous results when a new file is uploaded
+    # clear previous results when a new file is uploaded
     if uploaded_file is not None and 'last_uploaded_file' in st.session_state and uploaded_file != st.session_state.last_uploaded_file:
         st.session_state.processed_results = None
         st.session_state.explanation_generated = False
         st.session_state.just_processed = False
         st.session_state.ig_explanation_generated = False  # Reset integrated gradients flag
     
-    # Store current file for comparison
+    # store current file for comparison
     if uploaded_file is not None:
         st.session_state.last_uploaded_file = uploaded_file
 
     if uploaded_file is not None:
-        # Save the uploaded video to a temporary file
         tfile = tempfile.NamedTemporaryFile(delete=False, suffix=f".{uploaded_file.name.split('.')[-1]}")
         tfile.write(uploaded_file.read())
         video_path = tfile.name
         
-        # Convert to MP4 if necessary for better compatibility
         playable_video_path = convert_to_mp4(video_path)
 
-        # Display uploaded video
         st.subheader("Uploaded Video")
         st.video(playable_video_path)
 
-        # Process Video button
         process_button = st.button("Process Video", use_container_width=True)
         
         if process_button:
@@ -171,11 +150,9 @@ def anomaly_detection_page():
             st.session_state.just_processed = True
             st.session_state.ig_explanation_generated = False
             
-            # Load models for current selection
             feature_extractor = None
             prediction_model = None
             
-            # Show progress with more detailed information
             with st.spinner("Loading model..."):
                 feature_extractor = load_feature_extractor()
                 prediction_model = load_prediction_model(
@@ -184,7 +161,6 @@ def anomaly_detection_page():
                 )
                 st.info(f"Using model: {model_name} with threshold: {threshold}")
             
-            # Process video with detailed progress feedback - let the function handle progress updates
             with st.spinner("Processing video..."):
                 results = process_video_analysis(
                     video_path, 
@@ -194,60 +170,47 @@ def anomaly_detection_page():
                     target_fps=model_info.get("fps", 1)  # Use the configured FPS or default to 1
                 )
             
-            # Convert labeled video to MP4 if needed
             if results["success"] and "labeled_video_path" in results:
                 results["labeled_video_path"] = convert_to_mp4(results["labeled_video_path"])
                 
-            # Store results in session state for later use
             st.session_state.processed_results = results
             
             if not results["success"]:
                 st.error(results["message"])
             else:
-                # Display results
                 display_detection_results(results, threshold, "_initial")
         else:
-            # Reset the just_processed flag if the button wasn't clicked
             st.session_state.just_processed = False
 
-        # Display detection results if they exist and we didn't just process the video
         if (st.session_state.processed_results and 
             st.session_state.processed_results["success"] and 
             not st.session_state.just_processed):
             display_detection_results(st.session_state.processed_results, threshold, "_persistent")
 
-        # Only show explanation options if video has been processed
+        # only show explanation options if video has been processed
         if st.session_state.processed_results and st.session_state.processed_results["success"]:
-            # Create tabs for different explanation methods
             explanation_tabs = st.tabs(["GradCAM Explanation", "Integrated Gradients Explanation"])
             
-            # Switch to the active tab based on session state
-            active_tab_index = st.session_state.active_tab_index
+            # active_tab_index = st.session_state.active_tab_index
 
             # GradCAM Tab
             with explanation_tabs[0]:
                 results = st.session_state.processed_results
                 
-                # Input for selecting frame to analyze
                 st.subheader("GradCAM Explanation")
                 st.write("Analyze which regions of individual frames contributed to the anomaly detection decision.")
                 
-                # Only show frame selection if we have results and predictions
                 if results and "predictions" in results:
-                    # Get the target FPS from model info
                     target_fps = model_info.get("fps", 1)
                     
-                    # Get total number of frames from the video
                     cap = cv2.VideoCapture(results["original_video_path"])
                     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
                     original_fps = int(cap.get(cv2.CAP_PROP_FPS))
                     cap.release()
                     
-                    # Calculate the number of frames at target FPS
                     duration = total_frames / original_fps
                     total_frames_at_target_fps = int(duration * target_fps)
                     
-                    # Add a slider for selecting which frame to analyze
                     frame_idx = st.slider(
                         "Select frame to analyze:", 
                         0, total_frames_at_target_fps - 1, 
@@ -256,18 +219,14 @@ def anomaly_detection_page():
                         key="gradcam_frame_slider"
                     )
                     
-                    # Calculate which sequence this frame belongs to
                     window_size = results.get("window_size", 10)
                     sequence_idx = frame_idx // window_size
 
-                    # Button to generate GradCAM for the selected frame
                     gradcam_button = st.button("Generate GradCAM", use_container_width=True)
                     
                     if gradcam_button:
-                        # Set active tab to GradCAM (index 0)
                         st.session_state.active_tab_index = 0
                         
-                        # Load models if not already loaded
                         with st.spinner("Loading models for GradCAM..."):
                             feature_extractor = load_feature_extractor()
                             prediction_model = load_prediction_model(
@@ -275,11 +234,9 @@ def anomaly_detection_page():
                                 model_info["class_weights"]
                             )
                         
-                        # Get the frame from the original video at the correct frame rate
                         cap = cv2.VideoCapture(results["original_video_path"])
                         original_fps = int(cap.get(cv2.CAP_PROP_FPS))
                         
-                        # Calculate the actual frame number in the original video
                         time_in_seconds = frame_idx / target_fps
                         actual_frame_number = int(time_in_seconds * original_fps)
                         
@@ -288,24 +245,20 @@ def anomaly_detection_page():
                         cap.release()
                         
                         if ret:
-                            # Convert BGR to RGB
                             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                             
-                            # Generate GradCAM visualization
                             with st.spinner("Computing GradCAM for selected frame..."):
                                 original_frame, gradcam_frame, heatmap = generate_single_frame_gradcam(
                                     frame,
                                     feature_extractor
                                 )
                                 
-                                # Create and display the plot
                                 fig = plot_gradcam_explanation(
                                     gradcam_frame,
                                     f"GradCAM for Frame {frame_idx}"
                                 )
                                 st.plotly_chart(fig, use_container_width=True)
                                 
-                                # Store the results in session state
                                 if "gradcam_results" not in st.session_state:
                                     st.session_state.gradcam_results = {}
                                 
@@ -315,7 +268,6 @@ def anomaly_detection_page():
                                 
                                 st.session_state.explanation_generated = True
                                 
-                                # More technical explanation in an expandable section
                                 with st.expander("Interpretation"):
                                     st.write("""
                                     GradCAM (Gradient-weighted Class Activation Mapping) is a technique that highlights the regions in an image that were most important for the model's decision.
@@ -329,7 +281,7 @@ def anomaly_detection_page():
                         else:
                             st.error("Failed to extract frame from video.")
                     
-                    # Display previously generated GradCAM results if available
+                    # display previously generated GradCAM results if available
                     elif "gradcam_results" in st.session_state and str(frame_idx) in st.session_state.gradcam_results:
                         prev_result = st.session_state.gradcam_results[str(frame_idx)]
                         fig = plot_gradcam_explanation(
@@ -338,7 +290,7 @@ def anomaly_detection_page():
                         )
                         st.plotly_chart(fig, use_container_width=True)
                         
-                        # More technical explanation in an expandable section
+                        # more technical explanation in an expandable section
                         with st.expander("Interpretation"):
                             st.write("""
                             GradCAM (Gradient-weighted Class Activation Mapping) is a technique that highlights the regions in an image that were most important for the model's decision.
@@ -356,18 +308,14 @@ def anomaly_detection_page():
             with explanation_tabs[1]:
                 results = st.session_state.processed_results
                 
-                # Input for selecting sequence to analyze
                 st.subheader("Integrated Gradients Explanation")
                 st.write("Analyze how individual frames contribute to the anomaly detection decision.")
                 
-                # Only show sequence selection if we have results and predictions
                 if results and "predictions" in results:
                     num_sequences = len(results["predictions"])
                     
-                    # Add a slider for selecting which sequence to analyze
-                    # Default to the sequence with the highest anomaly score
                     if "predictions" in results:
-                        max_score_idx = np.argmax(results["predictions"])
+                        max_score_idx = np.argmax(results["predictions"]) #Default to the sequence with the highest anomaly score
                         sequence_idx = st.slider(
                             "Select sequence to analyze:", 
                             0, num_sequences - 1, 
@@ -375,18 +323,14 @@ def anomaly_detection_page():
                             help="Choose a sequence index to analyze its contribution to the model's decision."
                         )
                         
-                        # Show the anomaly score for the selected sequence
                         selected_score = results["predictions"][sequence_idx]
                         st.info(f"Sequence {sequence_idx} - Anomaly Score: {selected_score:.4f}")
                         
-                        # Button to generate integrated gradients for the selected sequence
                         ig_button = st.button("Generate Integrated Gradients", use_container_width=True)
                         
                         if ig_button:
-                            # Set active tab to Integrated Gradients (index 1)
                             st.session_state.active_tab_index = 1
                             
-                            # Load models if not already loaded
                             with st.spinner("Loading models for integrated gradients..."):
                                 feature_extractor = load_feature_extractor()
                                 prediction_model = load_prediction_model(
@@ -394,12 +338,9 @@ def anomaly_detection_page():
                                     model_info["class_weights"]
                                 )
                             
-                            # Access the extracted features from the results
                             if "features" not in results:
-                                # Extract features if needed
                                 with st.spinner("Extracting features from video..."):
-                                    # We need to load the original video and extract features
-                                    # For now, we'll display an error since we need the features
+                                    #  we'll display an error since we need the features
                                     st.error("Feature extraction data not available in results. Please reprocess the video.")
                             else:
                                 # Compute integrated gradients for the selected sequence
@@ -422,14 +363,14 @@ def anomaly_detection_page():
                                         steps=200
                                     )
                                     
-                                    # Create and display the plot
+                                    # display the plot
                                     fig = plot_attributions(
                                         attributions,
                                         f"Integrated Gradients for Sequence {sequence_idx}"
                                     )
                                     st.plotly_chart(fig, use_container_width=True)
                                     
-                                    # Store the results in session state
+                                    # store the results in session state
                                     if "ig_results" not in st.session_state:
                                         st.session_state.ig_results = {}
                                     
@@ -440,7 +381,6 @@ def anomaly_detection_page():
                                     
                                     st.session_state.ig_explanation_generated = True
                                     
-                                    # More technical explanation in an expandable section
                                     with st.expander("Interpretation"):
                                         st.write("""
                                         Integrated Gradients is an explainability technique that attributes the prediction of a deep learning model to its input features.
@@ -450,7 +390,6 @@ def anomaly_detection_page():
                                         - **Larger absolute values**: Greater influence on the final decision
                                         """)
                                 
-                        # Display previously generated IG results if available
                         elif "ig_results" in st.session_state and sequence_idx in st.session_state.ig_results:
                             prev_result = st.session_state.ig_results[sequence_idx]
                             fig = plot_attributions(
@@ -459,7 +398,6 @@ def anomaly_detection_page():
                             )
                             st.plotly_chart(fig, use_container_width=True)
                             
-                            # More technical explanation in an expandable section
                             with st.expander("Interpretation"):
                                 st.write("""
                                 Integrated Gradients is an explainability technique that attributes the prediction of a deep learning model to its input features.
