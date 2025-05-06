@@ -2,6 +2,7 @@ import tensorflow as tf
 from tensorflow.keras.models import load_model
 from tensorflow.keras.applications.resnet50 import ResNet50
 from tensorflow.keras import backend as K
+from ncps.keras import LTC
 import json
 import os
 import streamlit as st
@@ -32,4 +33,4 @@ def load_model_configs(config_path="model_configs.json"):
 # load prediction model with custom focal loss function
 def load_prediction_model(model_path, class_weights, gamma=1.8): # use 1.8 as default gamma
     loss_fn = focal_loss_with_class_weight(class_weights, gamma)
-    return load_model(model_path, custom_objects={'loss': loss_fn}) 
+    return load_model(model_path, custom_objects={'loss': loss_fn, 'LTC': LTC,}) 
