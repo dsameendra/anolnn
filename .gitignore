@@ -1,5 +1,5 @@
 __pycache__/
-models/
+# models/
 temp/
 gradcam_video.mp4
 labeled_video.mp4
