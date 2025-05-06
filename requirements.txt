@@ -5,3 +5,4 @@ opencv-python>=4.5.0
 imageio>=2.9.0
 plotly>=5.0.0
 pillow>=10.3.0
+ncps
