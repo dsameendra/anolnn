@@ -4,19 +4,6 @@ import plotly.graph_objects as go
 import plotly.express as px
 
 def integrated_gradients(model, input_tensor, baseline=None, steps=200, target_index=0):
-    """
-    Compute Integrated Gradients for the given model and input.
-    
-    Args:
-        model: TensorFlow model
-        input_tensor: Input tensor with shape (1, time_steps, features)
-        baseline: Baseline tensor, defaults to zeros
-        steps: Number of interpolation steps (200 used)
-        target_index: Index of the target output to compute gradients for
-        
-    Returns:
-        Integrated gradients tensor with shape (1, time_steps, features)
-    """
     if baseline is None:
         baseline = tf.zeros_like(input_tensor)
 

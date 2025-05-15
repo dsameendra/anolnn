@@ -60,7 +60,7 @@ def info_page():
 
         ---
 
-        #### ⏱️ Temporal Sequence Modelling
+        #### Temporal Sequence Modelling
 
         - **Overlapping Sequences**  
         Input video data is broken into overlapping windows (10-frame sequences) to preserve temporal continuity and increase the number of training samples.
